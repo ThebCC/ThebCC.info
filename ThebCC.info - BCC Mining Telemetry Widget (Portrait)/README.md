@@ -50,6 +50,7 @@ Requires **Python 3.12+** and **Pillow** (`PIL`):
 ```bash
 pip install Pillow
 python widget_app.py
+```
 
 ---
 
@@ -58,7 +59,7 @@ python widget_app.py
 <div align="center">
 
 ### 1. Startup Splash Screen
-<img src="screenshots/splash-screen.jpg" alt="Startup Splash Screen" width="480" />
+<img src="screenshots/splash-screen.PNG" alt="Startup Splash Screen" width="480" />
 
 <br /><br />
 
