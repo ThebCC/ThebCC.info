@@ -1,0 +1,49 @@
+name: Build macOS Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pillow pyinstaller
+
+      - name: Build macOS .app bundle
+        working-directory: ThebCC.info - BCC Mining Telemetry Widget (Portrait)
+        run: |
+          pyinstaller --noconfirm --onedir --windowed \
+            --name "ThebCC-BCC-Mining-Telemetry-Widget" \
+            --icon "thebcc.ico" \
+            --add-data "thebcc.ico:." \
+            --add-data "BCC.png:." \
+            --add-data "bitconnectPlanet.webp:." \
+            --add-data "bitconnectSplash.gif:." \
+            --add-data "BC1.png:." \
+            --add-data "BC2.png:." \
+            widget_app.py
+
+      - name: Package macOS .zip archive
+        working-directory: ThebCC.info - BCC Mining Telemetry Widget (Portrait)/dist
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent "ThebCC-BCC-Mining-Telemetry-Widget.app" "ThebCC-BCC-Mining-Telemetry-Widget-macOS.zip"
+
+      - name: Upload macOS Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ThebCC-BCC-Mining-Telemetry-Widget-macOS
+          path: ThebCC.info - BCC Mining Telemetry Widget (Portrait)/dist/ThebCC-BCC-Mining-Telemetry-Widget-macOS.zip
