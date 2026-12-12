@@ -132,23 +132,26 @@ def _gini_coefficient(values: list[float]) -> float:
 
 
 def default_blk_path(profile_id: str = "bcc") -> Path:
+    base_name = "bitconnectx" if profile_id.lower() in {"bccx", "bitconnectx"} else "bitconnect"
     appdata = os.environ.get("APPDATA")
     if appdata:
-        base = Path(appdata)
+        candidates = [Path(appdata) / base_name / "blk0001.dat"]
     elif os.name == "posix" and Path.home().joinpath("Library", "Application Support").exists():
-        base = Path.home() / "Library" / "Application Support"
+        candidates = [Path.home() / "Library" / "Application Support" / base_name / "blk0001.dat"]
     else:
-        base = Path.home()
+        candidates = [
+            Path.home() / f".{base_name}" / "blk0001.dat",
+            Path.home() / base_name / "blk0001.dat",
+        ]
 
-    folder_name = "bitconnectx" if profile_id.lower() in {"bccx", "bitconnectx"} else "bitconnect"
-    candidate = base / folder_name / "blk0001.dat"
-    if candidate.exists():
-        return candidate
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
 
     local_blk = Path.cwd() / "blk0001.dat"
     if local_blk.exists():
         return local_blk
-    return candidate
+    return candidates[0]
 
 
 def _read_varint(buf: memoryview, pos: int) -> tuple[int, int]:
@@ -277,7 +280,8 @@ def _parse_block_payload(raw_block: bytes, seen_at: float | None = None) -> dict
     if len(raw_block) < 81:
         return None
     mv = memoryview(raw_block)
-    version, ts, bits, nonce = struct.unpack_from("<IIII", mv, 64)
+    version = struct.unpack_from("<I", mv, 0)[0]
+    ts, bits, nonce = struct.unpack_from("<III", mv, 68)
     if ts < 1_300_000_000 or ts > 2_000_000_000:
         return None
 
@@ -514,8 +518,7 @@ class LiveLatestChainReader:
         added = self._scan_file(force_tail_jump=force_tail_jump)
         now = time.time()
 
-        # Fast path: skip 100-block math when no new blocks landed on disk (< 0.5 ms),
-        # while keeping every block's elapsed age synchronized to `now`.
+        # Fast path: skip 100-block math when no new blocks landed on disk (< 0.5 ms)
         if added == 0 and not force_tail_jump and self._cached_snapshot is not None:
             cached = dict(self._cached_snapshot)
             cached["new_blocks"] = 0
@@ -523,9 +526,6 @@ class LiveLatestChainReader:
             last_ts = cached.get("last_block_ts")
             if last_ts:
                 cached["last_block_age"] = format_age(now - float(last_ts))
-            for b in cached.get("latest_blocks") or []:
-                if b.get("ts"):
-                    b["age"] = format_age(now - float(b["ts"]))
             cached["recent_1h_blocks"] = sum(
                 1 for b in self._blocks[-100:] if (now - float(b["ts"])) <= 3600.0
             )
@@ -591,7 +591,11 @@ class LiveLatestChainReader:
         else:
             burst_lull_str = f"{fast_cnt} fast, {len(intervals)} intervals"
 
-        raw_span_sec = float(window[-1]["ts"]) - float(window[0]["ts"]) if win_cnt > 1 else 0.0
+        first_blk = window[0]
+        last_blk = window[-1]
+        first_ts = float(first_blk["ts"])
+        last_ts = float(last_blk["ts"])
+        raw_span_sec = max(last_ts - first_ts, now - first_ts) if win_cnt > 1 else 0.0
         has_valid_span = win_cnt > 1 and raw_span_sec >= 60.0
         span_sec = raw_span_sec if has_valid_span else 3600.0
         blocks_per_hour = (win_cnt / span_sec) * 3600.0 if has_valid_span else 0.0
@@ -685,9 +689,6 @@ class LiveLatestChainReader:
         max_to_median_ratio = (largest_utxo / median_utxo) if median_utxo > 0 else 0.0
         gini_val = _gini_coefficient(positive_utxo_vals)
 
-        first_blk = window[0]
-        last_blk = window[-1]
-        last_ts = float(last_blk["ts"])
         last_dt_local = datetime.fromtimestamp(last_ts).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
         _ = datetime.fromtimestamp(last_ts, tz=timezone.utc)
         last_bits = int(last_blk.get("bits", 0) or 0)
@@ -758,6 +759,7 @@ class LiveLatestChainReader:
             "complete_blocks_count": comp_cnt,
             "recent_1h_blocks": recent_1h,
             "tempo_label": tempo_label,
+            "first_block_ts": first_ts,
             "last_block_ts": last_ts,
             "last_block_age": format_age(now - last_ts),
             "last_block_local": last_dt_local,

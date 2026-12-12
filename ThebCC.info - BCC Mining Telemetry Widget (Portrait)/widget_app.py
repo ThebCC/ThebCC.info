@@ -29,6 +29,8 @@ from chain_reader import (
     format_duration_short,
 )
 
+LAYOUT_MODE = "portrait"
+
 
 def _resolve_asset(*candidates: str) -> Path:
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -44,7 +46,7 @@ COIN_PNG_PATH = _resolve_asset("BCC.png", "BCC")
 GLOBE_PATH = _resolve_asset("bitconnectPlanet.webp", "bitconnectPlanet")
 SPLASH_GIF_PATH = _resolve_asset("bitconnectSplash.gif", "bitconnectSplash")
 BC1_PATH = _resolve_asset("BC1.png", "bc1.png", "BC1.jpg", "bc1.jpg")
-BC2_PATH = _resolve_asset("BC2.jpg", "bc2.jpg", "BC2.png", "bc2.png")
+BC2_PATH = _resolve_asset("BC2.png", "bc2.png", "BC2.jpg", "bc2.jpg")
 
 COMPAT_SETUP_URL = "https://github.com/bitconnectcoin/bitconnectcoin/tree/master/setup"
 COMPAT_HOVER_DESC = "Compatible with bitconnectCoin official wallet setup releases"
@@ -73,7 +75,6 @@ ORANGE_MAIN = "#f38b1c"
 ORANGE_BRIGHT = "#ffa938"
 FLASH_GOLD = "#fff3d6"
 GREEN_OK = "#22c55e"
-GREEN_PULSE = "#86efac"
 RED_ERR = "#ef4444"
 AMBER_WARN = "#f59e0b"
 SLATE_IDLE = "#94a3b8"
@@ -128,15 +129,26 @@ class BCCMiningWidget(tk.Tk):
         super().__init__()
         self.withdraw()
         self.configure(bg=BG_MATTE_GREY)
-        self.title("ThebCC.info - BCC Mining Telemetry Widget")
+        self._is_landscape = (LAYOUT_MODE == "landscape")
+        self.title(
+            "ThebCC.info - BCC Mining Telemetry Widget (Widescreen)"
+            if self._is_landscape
+            else "ThebCC.info - BCC Mining Telemetry Widget"
+        )
         self._apply_icon()
 
         screen_w = max(760, self.winfo_screenwidth())
-        screen_h = max(760, self.winfo_screenheight())
-        self._win_w = min(760, screen_w - 24)
-        self._compact_mode = screen_h < 920
-        self._win_h = 826 if self._compact_mode else 882
-        self._wrap_w = max(620, self._win_w - 64)
+        screen_h = max(520, self.winfo_screenheight())
+        if self._is_landscape:
+            self._win_w = min(1160, screen_w - 24)
+            self._compact_mode = screen_h < 640
+            self._win_h = 510 if self._compact_mode else 544
+        else:
+            self._win_w = min(760, screen_w - 24)
+            self._compact_mode = screen_h < 920
+            self._win_h = 826 if self._compact_mode else 882
+
+        self._wrap_w = max(500, self._win_w - 64)
         win_x = max(0, (screen_w - self._win_w) // 2)
         win_y = max(0, (screen_h - self._win_h) // 2)
         self.geometry(f"{self._win_w}x{self._win_h}+{win_x}+{win_y}")
@@ -186,7 +198,7 @@ class BCCMiningWidget(tk.Tk):
         self.last_status_label = "STAKING • STEADY"
         self._top_tier_mode = "steady"
         self._top_core_on = GREEN_OK
-        self._top_core_off = GREEN_PULSE
+        self._top_core_off = GREEN_OK
         self._top_halo_col = BORDER_SUBTLE
         self.last_blocks_text = ""
         self.last_proof_line_1 = ""
@@ -207,6 +219,7 @@ class BCCMiningWidget(tk.Tk):
         self._initial_file_bytes: int | None = None
         self._last_file_bytes: int | None = None
         self._last_scan_clock: str = "Starting"
+        self._last_active_scan_stats: dict = {}
         self._scan_count: int = 0
         self._last_event_note: str = "Waiting for initial disk check"
         self._snapshot_history: list[Path] = []
@@ -218,6 +231,7 @@ class BCCMiningWidget(tk.Tk):
         self.tier_target_pct = [0.0] * n_tiers
         self.tier_peak_pct = [0.0] * n_tiers
         self.tier_flash_level = [0.0] * n_tiers
+        self.tier_velocity_pct = [0.0] * n_tiers
         self._tier_anim_job: str | None = None
         self._tier_bar_ids: list[int] = []
         self._tier_peak_ids: list[int] = []
@@ -333,7 +347,7 @@ class BCCMiningWidget(tk.Tk):
 
     def _bind_link_hover(self, widget: tk.Widget, url: str, custom_label: str | None = None) -> None:
         widget.bind("<Enter>", lambda _e, target=url, lbl=custom_label: self._set_link_hover(target, lbl))
-        widget.bind("<Leave>", lambda _e: self._set_link_hover(None))
+        widget.bind("<Leave>", lambda _e: self._set_hover_hint(None))
         widget.bind("<Button-1>", lambda _e, target=url: webbrowser.open(target))
 
     def _register_snapshot_path(self, p: Path) -> None:
@@ -351,6 +365,7 @@ class BCCMiningWidget(tk.Tk):
         target = self._snapshot_history[self._history_idx]
         self._initial_file_bytes = None
         self._last_file_bytes = None
+        self._last_active_scan_stats = {}
         self._pinned_block_index = None
         self.reader.set_path(target, persist=False)
         self._set_event_note(f"Switched snapshot to {target.name}")
@@ -366,11 +381,7 @@ class BCCMiningWidget(tk.Tk):
         txs = b.get("tx_count", 1)
         utxos = b.get("utxo_count", 0)
         val_out = b.get("value_out_fmt", "0.0000")
-        age = (
-            format_age(time.time() - float(b["ts"]))
-            if (b.get("ts") and not self._replay_active)
-            else b.get("age", "just now")
-        )
+        live_age = format_age(time.time() - float(b["ts"])) if b.get("ts") else b.get("age", "just now")
         after_txt = b.get("interval_fmt", "Steady")
         staker_id = str(b.get("staker_id") or "").strip()
         z_bits = int(b.get("zero_bits", 0) or 0)
@@ -386,9 +397,56 @@ class BCCMiningWidget(tk.Tk):
         extra_str = f" • {' • '.join(extras)}" if extras else ""
 
         return (
-            f"{prefix}{kind} • {age} • {txs} transactions • {utxos} outputs • "
+            f"{prefix}{kind} • {live_age} • {txs} transactions • {utxos} outputs • "
             f"{val_out} BCC • after {after_txt}{extra_str}"
         )
+
+    def _sync_live_ages_and_pace(self, now_ts: float) -> None:
+        """Keep Newest Block, the 5-line block list, pinned tape tooltip, and pace aligned to the exact second."""
+        if not self.latest_snap or not self.latest_snap.get("last_block_ts") or self._replay_active:
+            return
+        last_ts = float(self.latest_snap["last_block_ts"])
+        age_s = max(0.0, now_ts - last_ts)
+        live_age = format_age(age_s)
+        updated = f"{live_age} • {self.latest_snap['last_block_local']}"
+        if updated != self.last_age_str:
+            self.last_age_str = updated
+            self.metric_vars["age"].set(updated)
+
+            for b in self.latest_snap.get("latest_blocks", []):
+                if b.get("ts"):
+                    b["age"] = format_age(now_ts - float(b["ts"]))
+            blocks_text = "\n".join(
+                f"{'STAKED' if b['stake_block'] else 'MINED '}  {b['age']:<30}  after {b['interval_fmt']}"
+                for b in self.latest_snap.get("latest_blocks", [])[:5]
+            )
+            if blocks_text != self.last_blocks_text:
+                self.last_blocks_text = blocks_text
+                self.txt_blocks.config(state="normal")
+                self.txt_blocks.delete("1.0", "end")
+                self.txt_blocks.insert("1.0", blocks_text)
+                self.txt_blocks.config(state="disabled")
+
+            if self._pinned_block_index is not None and 0 <= self._pinned_block_index < len(self._tape_blocks):
+                self.tape_info_var.set(
+                    self._format_tape_summary(self._tape_blocks[self._pinned_block_index], pinned=True)
+                )
+
+        avg_after = self.latest_snap.get("avg_interval_fmt") or "Steady"
+        if age_s >= QUIET_STRETCH_SEC:
+            self.metric_vars["continuity"].set(
+                f"Quiet stretch {format_duration_short(age_s)} • history intact • average after {avg_after}"
+            )
+        else:
+            win_cnt = int(self.latest_snap.get("window_blocks_count", 0) or 0)
+            first_ts = self.latest_snap.get("first_block_ts")
+            if win_cnt > 1 and first_ts is not None:
+                eff_span = max(last_ts - float(first_ts), now_ts - float(first_ts))
+                if eff_span >= 60.0:
+                    eff_bph = (win_cnt / eff_span) * 3600.0
+                    self.metric_vars["continuity"].set(
+                        f"~{eff_bph:.1f} per hour • average after {avg_after}"
+                    )
 
     def _apply_icon(self) -> None:
         if COIN_PNG_PATH.exists():
@@ -617,7 +675,7 @@ class BCCMiningWidget(tk.Tk):
             splash.configure(bg=BG_MATTE_GREY)
 
         screen_w = max(760, splash.winfo_screenwidth())
-        screen_h = max(760, splash.winfo_screenheight())
+        screen_h = max(520, splash.winfo_screenheight())
         w = SPLASH_PREVIEW_W
         h = SPLASH_PREVIEW_H
         sx = max(0, (screen_w - w) // 2)
@@ -673,7 +731,7 @@ class BCCMiningWidget(tk.Tk):
         self.cv_splash = None
         self._splash_img_id = None
         screen_w = max(760, self.winfo_screenwidth())
-        screen_h = max(760, self.winfo_screenheight())
+        screen_h = max(520, self.winfo_screenheight())
         win_x = max(0, (screen_w - self._win_w) // 2)
         win_y = max(0, (screen_h - self._win_h) // 2)
         try:
@@ -699,7 +757,6 @@ class BCCMiningWidget(tk.Tk):
             except Exception:
                 pass
             self.splash_win = None
-        # Release decoded splash GIF buffers so steady-state RAM stays ultra-lean
         self.motion_frames.clear()
         self.motion_delays_ms.clear()
         self._splash_mask_cache = None
@@ -808,7 +865,6 @@ class BCCMiningWidget(tk.Tk):
         )
         outer.pack(fill="both", expand=True)
 
-        # Pack bottom control bar first so all 6 controls distribute evenly across the full width.
         ctrl = tk.Frame(outer, bg=BG_MATTE_GREY)
         ctrl.pack(side="bottom", fill="x", pady=(4, 0))
 
@@ -904,7 +960,6 @@ class BCCMiningWidget(tk.Tk):
         self.lbl_globe.bind("<Enter>", self._on_sync_group_hover)
         self.lbl_globe.bind("<Leave>", lambda _e: self._set_hover_hint(None))
 
-        # Matte dark grey header with clickable full brand link.
         header = tk.Frame(outer, bg=BG_MATTE_GREY, pady=2)
         header.pack(fill="x", pady=(0, 2))
 
@@ -954,7 +1009,7 @@ class BCCMiningWidget(tk.Tk):
         )
         self.cv_top_lamp.pack(side="left", padx=(6, 6))
         self._top_lamp_halo = self.cv_top_lamp.create_oval(2, 2, 18, 18, outline=GREEN_OK, width=1)
-        self._top_lamp_core = self.cv_top_lamp.create_oval(5, 5, 15, 15, fill=GREEN_PULSE, outline="")
+        self._top_lamp_core = self.cv_top_lamp.create_oval(5, 5, 15, 15, fill=GREEN_OK, outline="")
         self.cv_top_lamp.bind("<Enter>", self._on_top_lamp_hover)
         self.cv_top_lamp.bind("<Leave>", lambda _e: self._set_hover_hint(None))
 
@@ -976,7 +1031,6 @@ class BCCMiningWidget(tk.Tk):
             url="https://thebcc.app",
         ).pack(side="left")
 
-        # Dedicated full-width hover explanation bar replacing the old static C:\ path line.
         self.lbl_hover_bar = tk.Label(
             outer,
             text=self._default_hover_msg,
@@ -1062,7 +1116,7 @@ class BCCMiningWidget(tk.Tk):
             cv = tk.Canvas(tr, height=bar_h, bg=SURFACE_ELEVATED, highlightthickness=0)
             cv.pack(side="left", fill="x", expand=True, padx=8)
             bar_id = cv.create_rectangle(0, 0, 0, bar_h, fill=ORANGE_MAIN, width=0)
-            peak_id = cv.create_line(0, 1, 0, max(2, bar_h - 1), fill=ORANGE_BRIGHT, width=2, state="hidden")
+            peak_id = cv.create_line(0, 0, 0, bar_h, fill=ORANGE_BRIGHT, width=3, state="hidden")
             pvar = tk.StringVar(value="0%")
             tk.Label(tr, textvariable=pvar, width=5, anchor="e", bg=SURFACE_DARK, fg=FG_MUTED, font=self.f_mono).pack(
                 side="right"
@@ -1124,7 +1178,6 @@ class BCCMiningWidget(tk.Tk):
         )
         self.txt_blocks.pack(fill="x")
 
-        # Flicker-free, fixed-height 3-line proof card with full room for all 3 lines.
         self.raw_card = self._make_textured_card(outer, 5)
         self.raw_card.configure(height=106 if self._compact_mode else 114)
         self.raw_card.pack(fill="x", pady=(0, 2))
@@ -1234,6 +1287,7 @@ class BCCMiningWidget(tk.Tk):
         self.tier_target_pct = [0.0] * n_tiers
         self.tier_peak_pct = [0.0] * n_tiers
         self.tier_flash_level = [0.0] * n_tiers
+        self.tier_velocity_pct = [0.0] * n_tiers
         for idx in range(n_tiers):
             self._redraw_single_tier(idx)
 
@@ -1243,7 +1297,7 @@ class BCCMiningWidget(tk.Tk):
             fg=SURFACE_DARK,
             highlightbackground=ORANGE_BRIGHT,
         )
-        self.lbl_event_pill.config(text="REPLAY 1/100", bg=ORANGE_MAIN, fg=SURFACE_DARK)
+        self.lbl_event_pill.config(text=f"REPLAY 1/{len(seq)}", bg=ORANGE_MAIN, fg=SURFACE_DARK)
         self._run_replay_step()
 
     def _stop_replay(self, restore_live: bool = True) -> None:
@@ -1276,23 +1330,24 @@ class BCCMiningWidget(tk.Tk):
             pcts = [float(tiers[i]["pct"]) if i < len(tiers) else 0.0 for i in range(n_tiers)]
             self.tier_peak_pct = list(pcts)
             self.tier_flash_level = [0.0] * n_tiers
+            self.tier_velocity_pct = [0.0] * n_tiers
             self._set_tier_targets(pcts, hit_blocks=0, celebrate_all=False)
             for idx in range(n_tiers):
                 self._redraw_single_tier(idx)
 
+            for b in snap.get("latest_blocks", []):
+                if b.get("ts"):
+                    b["age"] = format_age(now_ts - float(b["ts"]))
             self._tape_blocks = list(snap.get("block_strip") or snap.get("latest_blocks") or [])[:STREAM_TAPE_BLOCKS]
             self._tape_flash_count = 0
             self._render_block_tape()
             self.tape_info_var.set(
                 "Hover or click a blockstream tile to inspect transactions, staker ID, and hash bits"
             )
-            lines: list[str] = []
-            for b in snap.get("latest_blocks", [])[:5]:
-                b_age = format_age(now_ts - float(b["ts"])) if b.get("ts") else b.get("age", "")
-                b["age"] = b_age
-                kind = "STAKED" if b["stake_block"] else "MINED "
-                lines.append(f"{kind}  {b_age:<30}  after {b['interval_fmt']}")
-            blocks_text = "\n".join(lines)
+            blocks_text = "\n".join(
+                f"{'STAKED' if b['stake_block'] else 'MINED '}  {b['age']:<30}  after {b['interval_fmt']}"
+                for b in snap.get("latest_blocks", [])[:5]
+            )
             self.last_blocks_text = blocks_text
             self.txt_blocks.config(state="normal")
             self.txt_blocks.delete("1.0", "end")
@@ -1317,6 +1372,7 @@ class BCCMiningWidget(tk.Tk):
             self._stop_replay(restore_live=True)
             return
 
+        now_ts = time.time()
         blk = self._replay_blocks[self._replay_idx]
         step_num = self._replay_idx + 1
         sub_slice = self._replay_blocks[:step_num]
@@ -1340,15 +1396,16 @@ class BCCMiningWidget(tk.Tk):
         ]
         for idx in range(len(self.tier_widgets)):
             self.tier_target_pct[idx] = pcts[idx]
-            self.tier_peak_pct[idx] = pcts[idx]
             if idx in hit_tiers:
                 self.tier_flash_level[idx] = 1.0
+                self.tier_velocity_pct[idx] += 2.6
         if self._tier_anim_job is None:
             self._animate_tiers_step()
 
-        blk_ts = float(blk.get("ts", time.time()) or time.time())
+        blk_ts = float(blk.get("ts", now_ts) or now_ts)
+        live_blk_age = format_age(now_ts - blk_ts)
         blk_local = datetime.fromtimestamp(blk_ts).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
-        self.metric_vars["age"].set(f"Block {step_num} of {total} • {blk['age']} ({blk_local})")
+        self.metric_vars["age"].set(f"Block {step_num} of {total} • {live_blk_age} ({blk_local})")
 
         intervals = [
             float(b["interval_sec"])
@@ -1408,17 +1465,19 @@ class BCCMiningWidget(tk.Tk):
             self.metric_vars["largest_out"].set(f"{max(self._replay_utxo_vals):,.4f} BCC")
             self.metric_vars["smallest_out"].set(f"{min(self._replay_utxo_vals):,.8f} BCC")
 
-        accent = FLASH_GOLD if (step_num % 2 == 0) else ORANGE_BRIGHT
-        for idx_c, cf in enumerate(self._card_frames):
-            col = accent if ((step_num + idx_c) % 2 == 0) else ORANGE_MAIN
-            cf.config(highlightbackground=col, highlightthickness=2 if idx_c == 1 else 1)
-            if idx_c < len(self._card_accents):
-                self._card_accents[idx_c].config(bg=col)
+        accent = FLASH_GOLD
+        for cf in self._card_frames:
+            cf.config(highlightbackground=ORANGE_MAIN, highlightthickness=1)
+        for strip in self._card_accents:
+            strip.config(bg=ORANGE_MAIN)
 
         for key, lbl in self.metric_val_labels.items():
             lbl.config(fg=accent if key in {"age", "issuance", "pos_share", "largest_out"} else FG_LIGHT)
 
         seen_slice = list(reversed(sub_slice))[:STREAM_TAPE_BLOCKS]
+        for sb in seen_slice:
+            if sb.get("ts"):
+                sb["age"] = format_age(now_ts - float(sb["ts"]))
         self._tape_blocks = seen_slice
         self._tape_flash_count = 1
         self._render_block_tape()
@@ -1524,68 +1583,77 @@ class BCCMiningWidget(tk.Tk):
 
     def _start_surge_celebration(
         self,
-        cycles: int = 24,
+        cycles: int = 12,
         event_badge: str = "LIVE • SURGE",
         highlight_keys: set[str] | None = None,
     ) -> None:
-        """Light up the 2x beacon, top lamp, borders, tape, and triggered metric rows like a Christmas tree."""
-        self._celebration_step = max(self._celebration_step, cycles)
+        """Light up card borders, accent strips, beacon, tape, and updated rows in warm BCC orange & gold."""
+        if self._celebration_job is not None:
+            try:
+                self.after_cancel(self._celebration_job)
+            except Exception:
+                pass
+            self._celebration_job = None
+
+        self._celebration_step = max(self._celebration_step, min(12, cycles))
         self._active_event_badge = event_badge
         self._highlighted_metric_keys = set(highlight_keys or {"age", "largest_out", "pos_share"})
         self.lbl_event_pill.config(text=event_badge, bg=ORANGE_MAIN, fg=SURFACE_DARK)
-        if self._celebration_job is None:
-            self._run_surge_celebration_step()
+        self._run_surge_celebration_step()
 
     def _run_surge_celebration_step(self) -> None:
         self._celebration_job = None
         if self._celebration_step <= 0:
-            for cf in self._card_frames:
-                cf.config(highlightbackground=BORDER_SUBTLE, highlightthickness=1)
-            for strip in self._card_accents:
-                strip.config(bg=BORDER_ETCH)
-            for lbl in self.metric_val_labels.values():
-                lbl.config(fg=FG_LIGHT)
-            self._highlighted_metric_keys.clear()
-            self._active_event_badge = "WALLET PAUSED" if self.wallet_offline else "MONITORING"
-            self._tape_flash_count = 0
-            self._render_block_tape()
-            self.lbl_event_pill.config(
-                text=self._active_event_badge,
-                bg=SURFACE_ELEVATED,
-                fg=SLATE_IDLE if self.wallet_offline else FG_MUTED,
-            )
-            self._draw_beacon(
-                SLATE_IDLE if self.wallet_offline else ORANGE_BRIGHT,
-                BORDER_SUBTLE if self.wallet_offline else ORANGE_MAIN,
-                surge=False,
-            )
-            self._draw_top_lamp(self._top_core_on, self._top_halo_col, intense=False)
+            self._clear_surge_highlight()
             return
 
-        palette = [FLASH_GOLD, ORANGE_BRIGHT, GREEN_PULSE, ORANGE_MAIN]
-        accent = palette[self._celebration_step % len(palette)]
-        halo = palette[(self._celebration_step + 1) % len(palette)]
+        orange_tones = [FLASH_GOLD, ORANGE_BRIGHT, ORANGE_MAIN, ORANGE_BRIGHT]
+        accent = orange_tones[self._celebration_step % len(orange_tones)]
+        halo = orange_tones[(self._celebration_step + 1) % len(orange_tones)]
+
         for idx, cf in enumerate(self._card_frames):
-            c_col = palette[(self._celebration_step + idx) % len(palette)]
-            cf.config(highlightbackground=c_col, highlightthickness=2)
+            c_col = orange_tones[(self._celebration_step + idx) % len(orange_tones)]
+            cf.config(highlightbackground=c_col, highlightthickness=1)
             if idx < len(self._card_accents):
                 self._card_accents[idx].config(bg=c_col)
 
         for key, lbl in self.metric_val_labels.items():
-            if key in self._highlighted_metric_keys:
-                lbl.config(fg=accent)
-            else:
-                lbl.config(fg=FG_LIGHT)
+            lbl.config(fg=accent if key in self._highlighted_metric_keys else FG_LIGHT)
 
         self.lbl_top_left.config(fg=accent)
         self.lbl_top_right.config(fg=halo)
-        self._draw_top_lamp(accent, halo, intense=True)
+        self._draw_top_lamp(accent, ORANGE_MAIN, intense=True)
         self.lbl_event_pill.config(bg=accent, fg=SURFACE_DARK)
-        self._draw_beacon(accent, halo, surge=True)
+        self._draw_beacon(accent, ORANGE_MAIN, surge=True)
         self._render_block_tape()
 
         self._celebration_step -= 1
-        self._celebration_job = self.after(180, self._run_surge_celebration_step)
+        self._celebration_job = self.after(320, self._run_surge_celebration_step)
+
+    def _clear_surge_highlight(self) -> None:
+        self._celebration_job = None
+        self._celebration_step = 0
+        for cf in self._card_frames:
+            cf.config(highlightbackground=BORDER_SUBTLE, highlightthickness=1)
+        for strip in self._card_accents:
+            strip.config(bg=BORDER_ETCH)
+        for lbl in self.metric_val_labels.values():
+            lbl.config(fg=FG_LIGHT)
+        self._highlighted_metric_keys.clear()
+        self._active_event_badge = "WALLET PAUSED" if self.wallet_offline else "MONITORING"
+        self._tape_flash_count = 0
+        self._render_block_tape()
+        self.lbl_event_pill.config(
+            text=self._active_event_badge,
+            bg=SURFACE_ELEVATED,
+            fg=SLATE_IDLE if self.wallet_offline else FG_MUTED,
+        )
+        self._draw_beacon(
+            SLATE_IDLE if self.wallet_offline else ORANGE_BRIGHT,
+            BORDER_SUBTLE if self.wallet_offline else ORANGE_MAIN,
+            surge=False,
+        )
+        self._draw_top_lamp(self._top_core_on, self._top_halo_col, intense=False)
 
     def _update_sync_badge(self, state: str) -> None:
         self._sync_state = state
@@ -1641,7 +1709,7 @@ class BCCMiningWidget(tk.Tk):
 
         x_cursor = pad_x
         denom = max(1, n - 1)
-        celebrate_palette = [FLASH_GOLD, ORANGE_BRIGHT, GREEN_PULSE]
+        celebrate_palette = [FLASH_GOLD, ORANGE_BRIGHT, ORANGE_MAIN]
         for i, b in enumerate(blocks):
             extra = extra_txs[i]
             boost = (extra / max_extra) ** 0.5 if extra > 0 else 0.0
@@ -1733,7 +1801,6 @@ class BCCMiningWidget(tk.Tk):
         h = max(1, cv.winfo_height())
         bar_id = self._tier_bar_ids[idx]
         peak_id = self._tier_peak_ids[idx]
-        cv.itemconfigure(peak_id, state="hidden")
 
         fill_w = int((cur / 100.0) * w)
         if fill_w > 0:
@@ -1743,6 +1810,16 @@ class BCCMiningWidget(tk.Tk):
         else:
             cv.itemconfigure(bar_id, state="hidden")
 
+        peak_pct = self.tier_peak_pct[idx] if idx < len(self.tier_peak_pct) else cur
+        paddle_x = int((max(cur, peak_pct) / 100.0) * w)
+        if paddle_x > 1:
+            px = min(w - 2, max(1, paddle_x))
+            paddle_col = FLASH_GOLD if flash > 0.35 else ORANGE_BRIGHT
+            cv.itemconfigure(peak_id, fill=paddle_col, state="normal")
+            cv.coords(peak_id, px, 0, px, h)
+        else:
+            cv.itemconfigure(peak_id, state="hidden")
+
     def _set_tier_targets(self, new_pcts: list[float], hit_blocks: int = 0, celebrate_all: bool = False) -> None:
         n = len(self.tier_widgets)
         if len(self.tier_current_pct) != n:
@@ -1750,16 +1827,19 @@ class BCCMiningWidget(tk.Tk):
             self.tier_target_pct = [0.0] * n
             self.tier_peak_pct = [0.0] * n
             self.tier_flash_level = [0.0] * n
+        if len(self.tier_velocity_pct) != n:
+            self.tier_velocity_pct = [0.0] * n
 
         for idx in range(n):
             pct = max(0.0, min(100.0, float(new_pcts[idx]) if idx < len(new_pcts) else 0.0))
             prev_target = self.tier_target_pct[idx]
             self.tier_target_pct[idx] = pct
-            self.tier_peak_pct[idx] = pct
             if celebrate_all and pct > 0.0:
                 self.tier_flash_level[idx] = 1.0
-            elif hit_blocks > 0 and pct > prev_target + 0.01:
+                self.tier_velocity_pct[idx] = max(self.tier_velocity_pct[idx], 3.2)
+            elif hit_blocks > 0 and abs(pct - prev_target) > 0.01:
                 self.tier_flash_level[idx] = 1.0
+                self.tier_velocity_pct[idx] += 2.2 if pct >= prev_target else -1.4
 
         if self._tier_anim_job is None:
             self._animate_tiers_step()
@@ -1771,19 +1851,39 @@ class BCCMiningWidget(tk.Tk):
         for idx in range(len(self.tier_widgets)):
             cur = self.tier_current_pct[idx]
             tgt = self.tier_target_pct[idx]
+            vel = self.tier_velocity_pct[idx]
             diff = tgt - cur
 
-            if abs(diff) > 0.08:
-                cur += diff * 0.32
+            vel = (vel * 0.64) + (diff * 0.22)
+            next_cur = max(0.0, min(100.0, cur + vel))
+            if next_cur <= 0.0 and vel < 0.0:
+                vel = -vel * 0.35
+                next_cur = 0.0
+            elif next_cur >= 100.0 and vel > 0.0:
+                vel = -vel * 0.35
+                next_cur = 100.0
+
+            if abs(diff) > 0.05 or abs(vel) > 0.05:
+                cur = next_cur
                 still_moving = True
             else:
                 cur = tgt
+                vel = 0.0
+
             self.tier_current_pct[idx] = cur
-            self.tier_peak_pct[idx] = cur
+            self.tier_velocity_pct[idx] = vel
+
+            peak = self.tier_peak_pct[idx]
+            if cur >= peak:
+                self.tier_peak_pct[idx] = cur
+            else:
+                self.tier_peak_pct[idx] = max(cur, peak - max(0.15, (peak - cur) * 0.26))
+                if abs(self.tier_peak_pct[idx] - cur) > 0.05:
+                    still_moving = True
 
             flash = self.tier_flash_level[idx]
             if flash > 0.02:
-                flash = max(0.0, flash - 0.08)
+                flash = max(0.0, flash - 0.06)
                 self.tier_flash_level[idx] = flash
                 still_moving = True
             else:
@@ -1792,7 +1892,7 @@ class BCCMiningWidget(tk.Tk):
             self._redraw_single_tier(idx)
 
         if still_moving:
-            self._tier_anim_job = self.after(33, self._animate_tiers_step)
+            self._tier_anim_job = self.after(28, self._animate_tiers_step)
 
     def _refresh_raw_proof(self) -> None:
         if self._replay_active:
@@ -1817,11 +1917,17 @@ class BCCMiningWidget(tk.Tk):
 
         offset = int(getattr(self.reader, "offset", 0) or 0)
         snap = self.latest_snap or {}
-        stats = snap.get("scan_stats") or getattr(self.reader, "last_scan_stats", {}) or {}
+        raw_stats = snap.get("scan_stats") or getattr(self.reader, "last_scan_stats", {}) or {}
+        reader_stats = getattr(self.reader, "last_scan_stats", {}) or {}
+        for candidate_stats in (raw_stats, reader_stats):
+            if int(candidate_stats.get("bytes_read", 0) or 0) > 0 or int(candidate_stats.get("magic_matches", 0) or 0) > 0:
+                self._last_active_scan_stats = dict(candidate_stats)
+                break
+        stats = self._last_active_scan_stats if self._last_active_scan_stats else raw_stats
         b_read = int(stats.get("bytes_read", 0) or 0)
         b_parsed = int(stats.get("bytes_parsed", 0) or 0)
         m_hits = int(stats.get("magic_matches", 0) or 0)
-        scan_ms = float(stats.get("scan_ms", 0.0) or 0.0)
+        scan_ms = float(raw_stats.get("scan_ms", stats.get("scan_ms", 0.0)) or 0.0)
 
         added = int(snap.get("new_blocks", 0) or 0)
         win_cnt = int(snap.get("window_blocks_count", 0) or 0)
@@ -1898,8 +2004,8 @@ class BCCMiningWidget(tk.Tk):
         palettes: dict[str, tuple[str, str, str]] = {
             "error": ("#f87171", "#ef4444", "#7f1d1d"),
             "surge": (FLASH_GOLD, ORANGE_BRIGHT, ORANGE_MAIN),
-            "active": (GREEN_PULSE, GREEN_OK, GREEN_OK),
-            "steady": (GREEN_OK, GREEN_PULSE, GREEN_OK),
+            "active": (GREEN_OK, GREEN_OK, GREEN_OK),
+            "steady": (GREEN_OK, GREEN_OK, GREEN_OK),
             "quiet": (ORANGE_BRIGHT, ORANGE_MAIN, ORANGE_MAIN),
             "dormant": (AMBER_WARN, "#b45309", "#92400e"),
             "sleep": (SLATE_IDLE, "#64748b", BORDER_SUBTLE),
@@ -1924,6 +2030,7 @@ class BCCMiningWidget(tk.Tk):
         """Pause live block streaming cleanly when the bitconnectCoin desktop wallet closes."""
         was_offline = self.wallet_offline
         self.wallet_offline = True
+        self._last_scan_clock = datetime.now().strftime("%H:%M:%S")
         self._update_sync_badge("offline")
         self._set_health_indicator("ok", "WALLET", "OFFLINE", "sleep")
         if self._celebration_step <= 0 and not self._replay_active:
@@ -1967,7 +2074,15 @@ class BCCMiningWidget(tk.Tk):
 
         def _worker() -> None:
             try:
-                wallet_running = self._is_bcc_wallet_running()
+                file_grew = False
+                try:
+                    p = Path(self.reader.path)
+                    if p.exists() and p.stat().st_size != self.reader.offset:
+                        file_grew = True
+                except Exception:
+                    pass
+
+                wallet_running = True if file_grew else self._is_bcc_wallet_running()
                 if not wallet_running and not allow_when_offline:
                     self.after(0, self._finish_offline_poll)
                     return
@@ -2115,16 +2230,15 @@ class BCCMiningWidget(tk.Tk):
             self._surge_flash_ticks = 10 if major_surge else 6
             self._set_event_note(f"{event_label} • +{added} new blocks")
             self._start_surge_celebration(
-                cycles=34 if major_surge else 20,
+                cycles=12 if major_surge else 8,
                 event_badge=event_label,
                 highlight_keys=hl_keys,
             )
         elif self._scan_count == 1:
             self._set_event_note(f"Loaded {win_cnt} window blocks")
 
-        now_ts = time.time()
         last_ts = snap.get("last_block_ts")
-        age_sec = (now_ts - float(last_ts)) if last_ts else None
+        age_sec = (time.time() - last_ts) if last_ts else None
         old_block = age_sec is not None and age_sec >= DESYNC_AGE_SEC
 
         if self.wallet_offline:
@@ -2147,21 +2261,7 @@ class BCCMiningWidget(tk.Tk):
         self.desync_reason = f"BEYOND THREE-WEEK WINDOW • {format_age(age_sec)}" if old_block else "CURRENT"
 
         if not self._replay_active:
-            live_top_age = format_age(age_sec) if age_sec is not None else snap["last_block_age"]
-            age_str = f"{live_top_age} • {snap['last_block_local']}"
-            self.last_age_str = age_str
-            self.metric_vars["age"].set(age_str)
-
-            avg_after = snap.get("avg_interval_fmt") or "Steady"
-            if age_sec is not None and age_sec >= QUIET_STRETCH_SEC:
-                quiet_span = format_duration_short(age_sec)
-                self.metric_vars["continuity"].set(
-                    f"Quiet stretch {quiet_span} • history intact • average after {avg_after}"
-                )
-            else:
-                self.metric_vars["continuity"].set(
-                    f"~{snap['blocks_per_hour']} per hour • average after {avg_after}"
-                )
+            self._sync_live_ages_and_pace(time.time())
 
             fast_gap = snap.get("min_interval_fmt") or "Steady"
             slow_gap = snap.get("max_interval_fmt") or "Steady"
@@ -2214,29 +2314,11 @@ class BCCMiningWidget(tk.Tk):
             if self._pinned_block_index is not None and self._pinned_block_index >= len(self._tape_blocks):
                 self._pinned_block_index = None
             self._tape_flash_count = (
-                min(len(self._tape_blocks), max(added, 5 if major_surge else 0))
+                min(len(self._tape_blocks), max(added, 3 if major_surge else 1))
                 if (added > 0 and self._scan_count > 1)
                 else 0
             )
             self._render_block_tape()
-            if self._pinned_block_index is not None:
-                self.tape_info_var.set(
-                    self._format_tape_summary(self._tape_blocks[self._pinned_block_index], pinned=True)
-                )
-
-            lines: list[str] = []
-            for b in snap.get("latest_blocks", [])[:5]:
-                b_age = format_age(now_ts - float(b["ts"])) if b.get("ts") else b.get("age", "")
-                b["age"] = b_age
-                kind = "STAKED" if b["stake_block"] else "MINED "
-                lines.append(f"{kind}  {b_age:<30}  after {b['interval_fmt']}")
-            blocks_text = "\n".join(lines)
-            if blocks_text != self.last_blocks_text:
-                self.last_blocks_text = blocks_text
-                self.txt_blocks.config(state="normal")
-                self.txt_blocks.delete("1.0", "end")
-                self.txt_blocks.insert("1.0", blocks_text)
-                self.txt_blocks.config(state="disabled")
 
         self._refresh_raw_proof()
 
@@ -2252,10 +2334,8 @@ class BCCMiningWidget(tk.Tk):
                 self._draw_beacon("#f87171", "#7f1d1d", surge=False)
             elif self.wallet_offline:
                 self._draw_beacon(SLATE_IDLE, BORDER_SUBTLE, surge=False)
-            elif self.pulse_on:
-                self._draw_beacon(ORANGE_BRIGHT, ORANGE_MAIN, surge=False)
             else:
-                self._draw_beacon(ORANGE_MAIN, BORDER_SUBTLE, surge=False)
+                self._draw_beacon(ORANGE_BRIGHT, ORANGE_MAIN, surge=False)
 
         if self._surge_flash_ticks > 0:
             self._surge_flash_ticks -= 1
@@ -2272,39 +2352,8 @@ class BCCMiningWidget(tk.Tk):
 
         if self.latest_snap and self.latest_snap.get("last_block_ts") and not self._replay_active:
             now_ts = time.time()
-            age_s = now_ts - float(self.latest_snap["last_block_ts"])
-            live_age = format_age(age_s)
-            updated = f"{live_age} • {self.latest_snap['last_block_local']}"
-            if updated != self.last_age_str:
-                self.last_age_str = updated
-                self.metric_vars["age"].set(updated)
-
-            latest_list = self.latest_snap.get("latest_blocks") or []
-            if latest_list:
-                lines: list[str] = []
-                for b in latest_list[:5]:
-                    b_age = format_age(now_ts - float(b["ts"])) if b.get("ts") else b.get("age", "")
-                    b["age"] = b_age
-                    kind = "STAKED" if b.get("stake_block") else "MINED "
-                    lines.append(f"{kind}  {b_age:<30}  after {b['interval_fmt']}")
-                blocks_text = "\n".join(lines)
-                if blocks_text != self.last_blocks_text:
-                    self.last_blocks_text = blocks_text
-                    self.txt_blocks.config(state="normal")
-                    self.txt_blocks.delete("1.0", "end")
-                    self.txt_blocks.insert("1.0", blocks_text)
-                    self.txt_blocks.config(state="disabled")
-
-            if self._pinned_block_index is not None and 0 <= self._pinned_block_index < len(self._tape_blocks):
-                self.tape_info_var.set(
-                    self._format_tape_summary(self._tape_blocks[self._pinned_block_index], pinned=True)
-                )
-
-            avg_after = self.latest_snap.get("avg_interval_fmt") or "Steady"
-            if age_s >= QUIET_STRETCH_SEC:
-                self.metric_vars["continuity"].set(
-                    f"Quiet stretch {format_duration_short(age_s)} • history intact • average after {avg_after}"
-                )
+            self._sync_live_ages_and_pace(now_ts)
+            age_s = max(0.0, now_ts - float(self.latest_snap["last_block_ts"]))
             if self._celebration_step <= 0 and not self.has_error and not self.wallet_offline:
                 recent_1h = int(self.latest_snap.get("recent_1h_blocks", 0) or 0)
                 try:
