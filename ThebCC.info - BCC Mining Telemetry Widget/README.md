@@ -1,4 +1,3 @@
-```markdown
 <div align="center">
 
 <img src="BCC.png" alt="Bitconnectcoin Emblem" width="84" />
