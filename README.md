@@ -1,51 +1,44 @@
 <div align="center">
-  <img src="ThebCC.info%20-%20BCC%20Mining%20Telemetry%20Widget%20(Portrait)/BCC.png" alt="Bitconnectcoin Emblem" width="88" />
-  <h1>ThebCC.info</h1>
-  <p>
-    <strong>Open-Source, Zero-RPC Desktop Tooling for the Bitconnectcoin (BCC) Community</strong>
-  </p>
-  <p>
-    <img src="https://img.shields.io/badge/Maintainer-%40thebcc-f38b1c?style=for-the-badge" alt="Maintainer @thebcc" />
-    <img src="https://img.shields.io/badge/Architecture-Zero--RPC%20Read--Only-22c55e?style=for-the-badge" alt="Zero-RPC Read-Only" />
-    <img src="https://img.shields.io/badge/License-MIT-363636?style=for-the-badge" alt="MIT License" />
-    <img src="https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20macOS-2d2d2d?style=for-the-badge" alt="OS" />
-  </p>
-  <p>
-    <a href="https://thebcc.app"><strong>ThebCC.app</strong></a> •
-    <a href="../../releases"><strong>Releases</strong></a> •
-    <a href="https://github.com/bitconnectcoin/bitconnectcoin/tree/master/setup"><strong>Official BCC Wallet Setup</strong></a>
-  </p>
+
+<img src="ThebCC.info%20-%20BCC%20Mining%20Telemetry%20Widget/BCC.png" alt="Bitconnectcoin Emblem" width="88" />
+
+# ThebCC.info
+
+**Open-Source, Zero-RPC Desktop Tooling for the Bitconnectcoin (BCC) Community**
+
+![Maintainer](https://img.shields.io/badge/MAINTAINER-%40THEBCC-f38b1c?style=for-the-badge)
+![Architecture](https://img.shields.io/badge/ARCHITECTURE-ZERO--RPC%20READ--ONLY-22c55e?style=for-the-badge)
+![License](https://img.shields.io/badge/LICENSE-MIT-3f3f3f?style=for-the-badge)
+![OS](https://img.shields.io/badge/OS-WINDOWS%20%7C%20LINUX%20%7C%20MACOS-2d2d2d?style=for-the-badge)
+
+[ThebCC.app](https://thebcc.app) • [Releases](https://github.com/ThebCC/ThebCC.info/releases) • [Official BCC Wallet Setup](https://github.com/bitconnectcoin/bitconnectcoin/tree/master/setup)
+
 </div>
 
 ---
 
 ## Core Philosophy
 
-Every desktop tool under **ThebCC.info** is engineered around **verifiable, read-only local data**:
+Every desktop tool under **ThebCC.info** is engineered around **verifiable, read-only local data** and zero exposure of your staking node:
 
-* **Zero RPC & Zero Network Exposure** — Reads your local `blk0001.dat` directly in read-only binary mode (`"rb"`). No RPC ports opened, no sockets bound, and no wallet files touched.
-* **Live Chain Transparency** — Metrics are calculated directly from raw block headers, coinstake transactions, and UTXO payloads on disk—no simulated numbers or hidden assumptions.
-* **Cross-Platform Desktop First** — Built in Python with standalone executables packaged for Windows, Linux/Ubuntu, and macOS.
-
----
-
-## Projects in This Repository
-
-| Project | Version | Overview |
-| :--- | :---: | :--- |
-| [**BCC Mining Telemetry Widget (Portrait)**](./ThebCC.info%20-%20BCC%20Mining%20Telemetry%20Widget%20(Portrait)/) | `v1.0` | Live Proof-of-Stake cadence, 8-tier UTXO distribution, Gini Coefficient, 50-block interactive timechain tape, and 100-block chronological replay. |
-| **Zero-RPC Desktop Block Explorer** | `Planned` | Local read-only block, transaction, and staker explorer powered directly by `blk0001.dat`. |
+* **Zero RPC & Zero Network Exposure** — Reads your local `blk0001.dat` directly in read-only binary mode (`"rb"`). Never requires `server=1`, plaintext `rpcuser` / `rpcpassword`, or open localhost ports, and never touches `wallet.dat`, `peers.dat`, or `bitconnect.conf`.
+* **Zero-Byte Disk Footprint** — Runs 100% in volatile RAM (`~1.38 MB` peak parser memory, `0.1 ms` idle 1 Hz polling) with zero SQLite databases, zero log files, zero config files, and zero Windows Registry, macOS `.plist`, or Linux service modifications.
+* **Zero-Index Wire Forensics** — Parses Proof-of-Stake coinstake splits, 6-hex-character `SHA256(scriptPubKey)` staker fingerprints, Gini wealth dispersion, 8-tier UTXO distributions, compact `nBits` target difficulty, double-SHA256 leading-zero bit depth, and sub-second flurry streaks directly from raw wire frames (`0x325e6f86`).
+* **Self-Contained Cross-Platform Delivery** — Built exclusively on Python's standard library (`tkinter`, `struct`, `hashlib`, `statistics`, `threading`) and `Pillow`, packaged into standalone, double-clickable native binaries for **Windows**, **Linux / Ubuntu**, and **macOS**.
 
 ---
 
-## Downloads & Source
+## Applications in This Repository
 
-* **Pre-Built Binaries:** Grab the latest standalone builds for Windows, Linux, and macOS from [**Releases**](../../releases).
-* **Running from Source:** Open any project folder above and follow its dedicated `README.md` (requires **Python 3.12+** and **Pillow**).
+| Application | Form Factor | Version | Best For |
+| :--- | :--- | :--- | :--- |
+| **[ThebCC.info - BCC Mining Telemetry Widget](./ThebCC.info%20-%20BCC%20Mining%20Telemetry%20Widget)** | Portrait (`760 × 882`) | `v1.0` | Compact single-column live dashboard beside `bitconnect-qt` with 10 core telemetry metrics, 8-tier UTXO bars, 50-block tape, and 100-block replay. |
+| **[ThebCC.info - BCC Mining Time-Travel Widget](./ThebCC.info%20-%20BCC%20Mining%20Time-Travel%20Widget)** | Widescreen (`1216 × 662`) | `v1.1` | Full two-column forensic console with 14 live metrics (`Proof-of-Stake vs Proof-of-Work`, next-block cadence outlook), 14 blockstream rows, 7 local proof lines, `1×/2×/4×` bidirectional scrubbing, and **Forecast 100** extrapolation. |
 
 ---
 
-## License & Assets
+## Quick Start (From Source)
 
-* **Code:** Released under the [MIT License](LICENSE) by `@thebcc`.
-* **Chain Emblems:** Bitconnectcoin (`BCC`) icons and emblems are pre-existing community assets included for visual identification.
+```bash
+pip install pillow
+python "ThebCC.info - BCC Mining Time-Travel Widget/widget_app.py"
