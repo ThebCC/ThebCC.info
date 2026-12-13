@@ -44,9 +44,9 @@ def _resolve_asset(*candidates: str) -> Path:
 ICON_PATH = _resolve_asset("thebcc.ico", "thebcc")
 COIN_PNG_PATH = _resolve_asset("BCC.png", "BCC")
 GLOBE_PATH = _resolve_asset("bitconnectPlanet.webp", "bitconnectPlanet")
-SPLASH_GIF_PATH = _resolve_asset("bitconnectSplash.gif", "bitconnectSplash")
+SPLASH_GIF_PATH = _resolve_asset("bitconnectSplash.gif", "bitconnectSplash.webp", "bitconnectSplash")
 BC1_PATH = _resolve_asset("BC1.png", "bc1.png", "BC1.jpg", "bc1.jpg")
-BC2_PATH = _resolve_asset("BC2.png", "bc2.png", "BC2.jpg", "bc2.jpg")
+BC2_PATH = _resolve_asset("BC2.png", "BC2.webp", "bc2.png", "BC2.jpg", "bc2.jpg")
 
 COMPAT_SETUP_URL = "https://github.com/bitconnectcoin/bitconnectcoin/tree/master/setup"
 COMPAT_HOVER_DESC = "Compatible with bitconnectCoin official releases"
@@ -60,7 +60,7 @@ DESYNC_AGE_SEC = DEFAULT_DESYNC_AGE_SEC
 QUIET_STRETCH_SEC = 48 * 3600
 POLL_INTERVAL_MS = 1000
 REPLAY_BASE_STEP_MS = 260
-FORECAST_STEPS = 10
+FORECAST_STEPS = 100
 
 # Matte dark grey colorway matched to the splash screen and @thebcc
 BG_MATTE_GREY = "#3f3f3f"
@@ -124,16 +124,16 @@ class BCCMiningWidget(tk.Tk):
         self.withdraw()
         self.configure(bg=BG_MATTE_GREY)
         self._is_landscape = (LAYOUT_MODE == "landscape")
-        self.title("ThebCC.info - BCC Mining Telemetry Widget")
+        self.title("ThebCC.info - BCC Mining Time-Travel Widget")
         self._apply_icon()
 
         screen_w = max(760, self.winfo_screenwidth())
         screen_h = max(520, self.winfo_screenheight())
         if self._is_landscape:
-            self._win_w = min(1188, screen_w - 24)
-            self._compact_mode = screen_h < 700
-            self._win_h = 596 if self._compact_mode else 642
-            self._feed_lines = 13
+            self._win_w = min(1216, screen_w - 24)
+            self._compact_mode = screen_h < 720
+            self._win_h = 616 if self._compact_mode else 662
+            self._feed_lines = 14
         else:
             self._win_w = min(760, screen_w - 24)
             self._compact_mode = screen_h < 920
@@ -426,8 +426,8 @@ class BCCMiningWidget(tk.Tk):
             staker_id = str(b.get("staker_id") or "").strip()
             tag = f"#{staker_id}" if staker_id else f"{int(b.get('tx_count', 1) or 1)}tx"
             return (
-                f"{kind} {b['age']:<20} after {b['interval_fmt']:<17} "
-                f"{val_out:>8} BCC {p_bytes:>3}B {z_bits}z {tag}"
+                f"{kind} {b['age']:<18} after {b['interval_fmt']:<15} "
+                f"{val_out:>9} BCC {p_bytes:>3}B {z_bits}z {tag}"
             )
         return f"{kind}  {b['age']:<30}  after {b['interval_fmt']}"
 
@@ -472,11 +472,11 @@ class BCCMiningWidget(tk.Tk):
         if med_s > 0:
             rem_s = med_s - age_s
             if rem_s >= 5.0:
-                eta_part = f"est. next block in ~{format_duration_short(rem_s)}"
+                eta_part = f"next est. in ~{format_duration_short(rem_s)}"
             elif rem_s >= -15.0:
                 eta_part = "next block due now (median pace)"
             else:
-                eta_part = f"+{format_duration_short(abs(rem_s))} past median pace"
+                eta_part = f"+{format_duration_short(abs(rem_s))} over median"
         else:
             eta_part = "awaiting cadence baseline"
         return f"~{avg_u_bcc:,.2f} BCC per output • {eta_part}"
@@ -615,7 +615,7 @@ class BCCMiningWidget(tk.Tk):
             self.globe_frames = []
 
     def _prepare_splash_pil_image(self, im: Image.Image) -> Image.Image:
-        """Render a single splash frame to a rounded-corner orange-framed PIL image."""
+        """Render a single splash frame to a rounded-corner orange-framed PIL image with zero edge bleed."""
         rgba = im.convert("RGBA")
         ratio = max(
             SPLASH_PREVIEW_W / max(1, rgba.width),
@@ -631,7 +631,7 @@ class BCCMiningWidget(tk.Tk):
         if self._splash_mask_cache is None:
             mask = Image.new("L", (SPLASH_PREVIEW_W, SPLASH_PREVIEW_H), 0)
             ImageDraw.Draw(mask).rounded_rectangle(
-                (1, 1, SPLASH_PREVIEW_W - 2, SPLASH_PREVIEW_H - 2),
+                (2, 2, SPLASH_PREVIEW_W - 3, SPLASH_PREVIEW_H - 3),
                 radius=SPLASH_CORNER_RADIUS,
                 fill=255,
             )
@@ -640,7 +640,7 @@ class BCCMiningWidget(tk.Tk):
         base_bg = Image.new("RGBA", (SPLASH_PREVIEW_W, SPLASH_PREVIEW_H), SPLASH_KEY_COLOR)
         base_bg.paste(cropped, (0, 0), self._splash_mask_cache)
         ImageDraw.Draw(base_bg).rounded_rectangle(
-            (1, 1, SPLASH_PREVIEW_W - 2, SPLASH_PREVIEW_H - 2),
+            (2, 2, SPLASH_PREVIEW_W - 3, SPLASH_PREVIEW_H - 3),
             radius=SPLASH_CORNER_RADIUS,
             outline=ORANGE_MAIN,
             width=3,
@@ -1056,7 +1056,7 @@ class BCCMiningWidget(tk.Tk):
 
         lbl_site = tk.Label(
             header,
-            text="ThebCC.info - BCC Mining Telemetry Widget",
+            text="ThebCC.info - BCC Mining Time-Travel Widget",
             bg=BG_MATTE_GREY,
             fg=ORANGE_BRIGHT,
             font=self.f_brand,
@@ -1264,7 +1264,7 @@ class BCCMiningWidget(tk.Tk):
 
         self.lbl_forecast_btn = tk.Label(
             tiers_hdr,
-            text="Forecast +10",
+            text="Forecast 100",
             bg=SURFACE_ELEVATED,
             fg=FG_MUTED,
             highlightbackground=BORDER_SUBTLE,
@@ -1277,7 +1277,7 @@ class BCCMiningWidget(tk.Tk):
         self.lbl_forecast_btn.pack(side="right", padx=(0, 5))
         self._bind_action_hover(
             self.lbl_forecast_btn,
-            "Project 10 blocks into the future using observed difficulty drift and median cadence (Shortcut: F)",
+            "Project 100 blocks into the future using observed difficulty drift and median cadence (Shortcut: F)",
         )
         self.lbl_forecast_btn.bind("<Button-1>", lambda _e: self._jump_to_forecast())
 
@@ -1929,11 +1929,11 @@ class BCCMiningWidget(tk.Tk):
             avg_u_out = (cum_bcc / tot_utxos) if tot_utxos > 0 else 0.0
             if f_step > 0:
                 self.metric_vars["outlook"].set(
-                    f"~{avg_u_out:,.2f} BCC per output • +{f_step * proj_med_gap / 60.0:.1f} min horizon"
+                    f"~{avg_u_out:,.2f} BCC/output • +{f_step * proj_med_gap / 60.0:.1f} min horizon"
                 )
             else:
                 self.metric_vars["outlook"].set(
-                    f"~{avg_u_out:,.2f} BCC per output • historical step {step_num} of {total}"
+                    f"~{avg_u_out:,.2f} BCC/output • step {step_num} of {total}"
                 )
             avg_b = cum_bytes / eff_count
             b_per_u = (cum_bytes / tot_utxos) if tot_utxos > 0 else 0.0
@@ -2452,7 +2452,7 @@ class BCCMiningWidget(tk.Tk):
         magic_hex = str(snap.get("magic_hex") or f"0x{self.reader.magic_bytes.hex()}")
 
         if self._is_landscape:
-            hdr_word = "block header matched" if m_hits == 1 else "block headers matched"
+            hdr_word = "header matched" if m_hits == 1 else "headers matched"
             line_1 = (
                 f"{mode_txt} • {self._last_scan_clock} ({scan_ms:.1f} ms) • "
                 f"Read {b_read:,} bytes • {m_hits:,} {hdr_word}"
