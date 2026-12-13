@@ -111,7 +111,7 @@ jobs:
         run: |
           python -m py_compile chain_reader.py widget_app.py
           pyinstaller --noconfirm --clean --onefile --windowed --name "ThebCC-BCC-Mining-Time-Travel-Widget" --icon "thebcc.ico" --add-data "thebcc.ico:." --add-data "BCC.png:." --add-data "bitconnectPlanet.webp:." --add-data "bitconnectSplash.gif:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
-          cd dist && tar -czvf "ThebCC-BCC-Mining-Telemetry-Widget-Linux-Ubuntu.tar.gz" "ThebCC-BCC-Mining-Telemetry-Widget"
+          cd dist && tar -czvf "ThebCC-BCC-Mining-Telemetry-Widget-Linux-Ubuntu.tar.gz" "ThebCC-BCC-Mining-Time-Travel-Widget"
 
       - name: Upload Ubuntu/Linux Artifacts
         uses: actions/upload-artifact@v4
