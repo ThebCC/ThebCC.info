@@ -1,4 +1,3 @@
-$releaseYml = @'
 name: Build & Release Cross-Platform Binaries
 
 on:
@@ -54,36 +53,6 @@ jobs:
             ThebCC.info - BCC Mining Time-Travel Widget/dist/ThebCC-BCC-Mining-Time-Travel-Widget-Windows.zip
             ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip
 
-  build-macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pillow pyinstaller
-      - name: Build Portrait Telemetry Widget (macOS .app)
-        working-directory: ThebCC.info - BCC Mining Telemetry Widget
-        run: |
-          python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-BCC-Mining-Telemetry-Widget" --icon "thebcc.ico" --add-data "thebcc.ico:." --add-data "BCC.png:." --add-data "bitconnectPlanet.webp:." --add-data "bitconnectSplash.gif:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
-          cd dist && ditto -c -k --sequesterRsrc --keepParent "ThebCC-BCC-Mining-Telemetry-Widget.app" "ThebCC-BCC-Mining-Telemetry-Widget-macOS.zip"
-      - name: Build Widescreen Time-Travel Widget (macOS .app)
-        working-directory: ThebCC.info - BCC Mining Time-Travel Widget
-        run: |
-          python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-BCC-Mining-Time-Travel-Widget" --icon "thebcc.ico" --add-data "thebcc.ico:." --add-data "BCC.png:." --add-data "bitconnectPlanet.webp:." --add-data "bitconnectSplash.gif:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
-          cd dist && ditto -c -k --sequesterRsrc --keepParent "ThebCC-BCC-Mining-Time-Travel-Widget.app" "ThebCC-BCC-Mining-Time-Travel-Widget-macOS.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-binaries
-          path: |
-            ThebCC.info - BCC Mining Telemetry Widget/dist/ThebCC-BCC-Mining-Telemetry-Widget-macOS.zip
-            ThebCC.info - BCC Mining Time-Travel Widget/dist/ThebCC-BCC-Mining-Time-Travel-Widget-macOS.zip
-
   build-ubuntu:
     runs-on: ubuntu-latest
     steps:
@@ -124,7 +93,7 @@ jobs:
             ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz
 
   publish-release:
-    needs: [build-windows, build-macos, build-ubuntu]
+    needs: [build-windows, build-ubuntu]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -149,5 +118,3 @@ jobs:
             release-artifacts/*.zip
             release-artifacts/*.tar.gz
             release-artifacts/SHA256SUMS.txt
-'@
-[System.IO.File]::WriteAllText("C:\Users\Work Laptop\Documents\GitHub\ThebCC.info\.github\workflows\release.yml", $releaseYml, [System.Text.UTF8Encoding]::new($false))
