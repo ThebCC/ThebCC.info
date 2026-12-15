@@ -1,3 +1,4 @@
+$releaseYml = @'
 name: Build & Release Cross-Platform Binaries
 
 on:
@@ -43,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-bitconnectLocal-Wire-Stream-Console-Windows" --add-data "bX.png;." --add-data "bitconnectSplash.gif;." --add-data "BCC.png;." --add-data "BCCX.webp;." --add-data "BCX1.png;." --add-data "bitconnectPlanet.webp;." --add-data "BC1.png;." --add-data "BC2.webp;." widget_app.py
+          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-bitconnectLocal-Wire-Stream-Console-Windows" --add-data "bX.png;." --add-data "bitconnectSplash.gif;." --add-data "BCC.png;." --add-data "BCCX.png;." --add-data "BCX1.png;." --add-data "bitconnectPlanet.webp;." --add-data "BC1.png;." --add-data "BC2.png;." widget_app.py
           Compress-Archive -Path "dist\ThebCC-bitconnectLocal-Wire-Stream-Console-Windows" -DestinationPath "dist\ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
@@ -112,7 +113,7 @@ jobs:
         working-directory: ThebCC.info - bitconnectLocal Wire-Stream Console
         run: |
           python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onefile --windowed --name "ThebCC-bitconnectLocal-Wire-Stream-Console" --add-data "bX.png:." --add-data "bitconnectSplash.gif:." --add-data "BCC.png:." --add-data "BCCX.webp:." --add-data "BCX1.png:." --add-data "bitconnectPlanet.webp:." --add-data "BC1.png:." --add-data "BC2.webp:." widget_app.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name "ThebCC-bitconnectLocal-Wire-Stream-Console" --add-data "bX.png:." --add-data "bitconnectSplash.gif:." --add-data "BCC.png:." --add-data "BCCX.png:." --add-data "BCX1.png:." --add-data "bitconnectPlanet.webp:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
           cd dist && tar -czvf "ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz" "ThebCC-bitconnectLocal-Wire-Stream-Console"
       - uses: actions/upload-artifact@v4
         with:
@@ -148,3 +149,5 @@ jobs:
             release-artifacts/*.zip
             release-artifacts/*.tar.gz
             release-artifacts/SHA256SUMS.txt
+'@
+[System.IO.File]::WriteAllText("C:\Users\Work Laptop\Documents\GitHub\ThebCC.info\.github\workflows\release.yml", $releaseYml, [System.Text.UTF8Encoding]::new($false))
