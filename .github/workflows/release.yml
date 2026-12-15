@@ -1,3 +1,6 @@
+Set-Location "C:\Users\Work Laptop\Documents\GitHub\ThebCC.info"
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$yml = @'
 name: Build & Release Cross-Platform Binaries
 
 on:
@@ -105,8 +108,14 @@ jobs:
       - name: Generate SHA-256 checksums
         run: |
           cd release-artifacts
-          sha256sum *.zip *.tar.gz > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          shopt -s nullglob
+          files=(*.zip *.tar.gz)
+          if [ ${#files[@]} -gt 0 ]; then
+            sha256sum "${files[@]}" > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          else
+            echo "No release archives found; skipping SHA256SUMS.txt"
+          fi
       - name: List files to publish
         run: ls -la release-artifacts
       - name: Attach release archives and checksums to GitHub Release
@@ -118,3 +127,5 @@ jobs:
             release-artifacts/*.zip
             release-artifacts/*.tar.gz
             release-artifacts/SHA256SUMS.txt
+'@
+[System.IO.File]::WriteAllText("$PWD\.github\workflows\release.yml", $yml, $utf8NoBom)
