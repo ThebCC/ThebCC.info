@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="BCC.png" alt="bitconnectCoin Emblem" width="76" /> &nbsp;&nbsp; <img src="BCCX.webp" alt="bitconnectX Emblem" width="76" />
+<img src="BCC.png" alt="bitconnectCoin Emblem" width="76" /> &nbsp;&nbsp; <img src="BCCX.png" alt="bitconnectX Emblem" width="76" />
 
 # ThebCC.info - bitconnectLocal Wire-Stream Console
 
