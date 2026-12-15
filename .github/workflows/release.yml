@@ -53,6 +53,45 @@ jobs:
           name: windows-binaries
           path: ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip
 
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          pip3 install pillow pyinstaller
+
+      - name: Build macOS application bundle and zip archive
+        working-directory: ThebCC.info - bitconnectLocal Wire-Stream Console
+        run: |
+          python3 -m py_compile chain_reader.py widget_app.py
+          python3 -c "from PIL import Image; Image.open('bX.png').save('thebcc.icns', format='ICNS')"
+          pyinstaller --noconfirm --clean --onefile --windowed \
+            --name "ThebCC-bitconnectLocal-Wire-Stream-Console" \
+            --icon "thebcc.icns" \
+            --add-data "thebcc.icns:." \
+            --add-data "bX.png:." \
+            --add-data "bitconnectSplash.gif:." \
+            --add-data "BCC.png:." \
+            --add-data "BCCX.png:." \
+            --add-data "BCX1.png:." \
+            --add-data "bitconnectPlanet.webp:." \
+            --add-data "BC1.png:." \
+            --add-data "BC2.png:." \
+            widget_app.py
+          cd dist && zip -r "ThebCC-bitconnectLocal-Wire-Stream-Console-macOS.zip" "ThebCC-bitconnectLocal-Wire-Stream-Console.app"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-binaries
+          path: ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-macOS.zip
+
   build-ubuntu:
     runs-on: ubuntu-latest
     steps:
@@ -92,7 +131,7 @@ jobs:
           path: ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz
 
   publish-release:
-    needs: [build-windows, build-ubuntu]
+    needs: [build-windows, build-macos, build-ubuntu]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
