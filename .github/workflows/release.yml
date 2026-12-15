@@ -1,4 +1,4 @@
-name: Build & Release Cross-Platform Binaries
+name: Build & Release bitconnectLocal Wire-Stream Console
 
 on:
   push:
@@ -14,116 +14,85 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependencies and build custom bootloader
+
+      - name: Install dependencies and compile custom PyInstaller bootloader
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
           pip install pillow wheel setuptools
           $env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
           pip install --no-binary=pyinstaller pyinstaller
-      - name: Build Portrait Telemetry Widget (Windows)
-        working-directory: ThebCC.info - BCC Mining Telemetry Widget
-        shell: pwsh
-        run: |
-          python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-BCC-Mining-Telemetry-Widget-Windows" --icon "thebcc.ico" --add-data "thebcc.ico;." --add-data "BCC.png;." --add-data "bitconnectPlanet.webp;." --add-data "bitconnectSplash.gif;." --add-data "BC1.png;." --add-data "BC2.png;." widget_app.py
-          Compress-Archive -Path "dist\ThebCC-BCC-Mining-Telemetry-Widget-Windows" -DestinationPath "dist\ThebCC-BCC-Mining-Telemetry-Widget-Windows.zip" -Force
-      - name: Build Widescreen Time-Travel Widget (Windows)
-        working-directory: ThebCC.info - BCC Mining Time-Travel Widget
-        shell: pwsh
-        run: |
-          python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-BCC-Mining-Time-Travel-Widget-Windows" --icon "thebcc.ico" --add-data "thebcc.ico;." --add-data "BCC.png;." --add-data "bitconnectPlanet.webp;." --add-data "bitconnectSplash.gif;." --add-data "BC1.png;." --add-data "BC2.png;." widget_app.py
-          Compress-Archive -Path "dist\ThebCC-BCC-Mining-Time-Travel-Widget-Windows" -DestinationPath "dist\ThebCC-BCC-Mining-Time-Travel-Widget-Windows.zip" -Force
-      - name: Build bitconnectLocal Wire-Stream Console (Windows)
+
+      - name: Build single-file Windows executable and icon
         working-directory: ThebCC.info - bitconnectLocal Wire-Stream Console
         shell: pwsh
         run: |
           python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-bitconnectLocal-Wire-Stream-Console-Windows" --add-data "bX.png;." --add-data "bitconnectSplash.gif;." --add-data "BCC.png;." --add-data "BCCX.png;." --add-data "BCX1.png;." --add-data "bitconnectPlanet.webp;." --add-data "BC1.png;." --add-data "BC2.png;." widget_app.py
-          Compress-Archive -Path "dist\ThebCC-bitconnectLocal-Wire-Stream-Console-Windows" -DestinationPath "dist\ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip" -Force
+          python -c "from PIL import Image; Image.open('bX.png').save('thebcc.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          pyinstaller --noconfirm --clean --onefile --windowed `
+            --name "ThebCC-bitconnectLocal-Wire-Stream-Console" `
+            --icon "thebcc.ico" `
+            --add-data "thebcc.ico;." `
+            --add-data "bX.png;." `
+            --add-data "bitconnectSplash.gif;." `
+            --add-data "BCC.png;." `
+            --add-data "BCCX.png;." `
+            --add-data "BCX1.png;." `
+            --add-data "bitconnectPlanet.webp;." `
+            --add-data "BC1.png;." `
+            --add-data "BC2.png;." `
+            widget_app.py
+          Compress-Archive -Path "dist\ThebCC-bitconnectLocal-Wire-Stream-Console.exe" -DestinationPath "dist\ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip" -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows-binaries
-          path: |
-            ThebCC.info - BCC Mining Telemetry Widget/dist/ThebCC-BCC-Mining-Telemetry-Widget-Windows.zip
-            ThebCC.info - BCC Mining Time-Travel Widget/dist/ThebCC-BCC-Mining-Time-Travel-Widget-Windows.zip
-            ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip
-
-  build-macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pillow pyinstaller
-      - name: Build Portrait Telemetry Widget (macOS .app)
-        working-directory: ThebCC.info - BCC Mining Telemetry Widget
-        run: |
-          python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-BCC-Mining-Telemetry-Widget" --icon "thebcc.ico" --add-data "thebcc.ico:." --add-data "BCC.png:." --add-data "bitconnectPlanet.webp:." --add-data "bitconnectSplash.gif:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
-          cd dist && ditto -c -k --sequesterRsrc --keepParent "ThebCC-BCC-Mining-Telemetry-Widget.app" "ThebCC-BCC-Mining-Telemetry-Widget-macOS.zip"
-      - name: Build Widescreen Time-Travel Widget (macOS .app)
-        working-directory: ThebCC.info - BCC Mining Time-Travel Widget
-        run: |
-          python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name "ThebCC-BCC-Mining-Time-Travel-Widget" --icon "thebcc.ico" --add-data "thebcc.ico:." --add-data "BCC.png:." --add-data "bitconnectPlanet.webp:." --add-data "bitconnectSplash.gif:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
-          cd dist && ditto -c -k --sequesterRsrc --keepParent "ThebCC-BCC-Mining-Time-Travel-Widget.app" "ThebCC-BCC-Mining-Time-Travel-Widget-macOS.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-binaries
-          path: |
-            ThebCC.info - BCC Mining Telemetry Widget/dist/ThebCC-BCC-Mining-Telemetry-Widget-macOS.zip
-            ThebCC.info - BCC Mining Time-Travel Widget/dist/ThebCC-BCC-Mining-Time-Travel-Widget-macOS.zip
+          path: ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip
 
   build-ubuntu:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install system Tk & Python dependencies
+
+      - name: Install system Tk and Python dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-tk
           python -m pip install --upgrade pip
           pip install pillow pyinstaller
-      - name: Build Portrait Telemetry Widget (Ubuntu/Linux)
-        working-directory: ThebCC.info - BCC Mining Telemetry Widget
-        run: |
-          python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onefile --windowed --name "ThebCC-BCC-Mining-Telemetry-Widget" --icon "thebcc.ico" --add-data "thebcc.ico:." --add-data "BCC.png:." --add-data "bitconnectPlanet.webp:." --add-data "bitconnectSplash.gif:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
-          cd dist && tar -czvf "ThebCC-BCC-Mining-Telemetry-Widget-Linux-Ubuntu.tar.gz" "ThebCC-BCC-Mining-Telemetry-Widget"
-      - name: Build Widescreen Time-Travel Widget (Ubuntu/Linux)
-        working-directory: ThebCC.info - BCC Mining Time-Travel Widget
-        run: |
-          python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onefile --windowed --name "ThebCC-BCC-Mining-Time-Travel-Widget" --icon "thebcc.ico" --add-data "thebcc.ico:." --add-data "BCC.png:." --add-data "bitconnectPlanet.webp:." --add-data "bitconnectSplash.gif:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
-          cd dist && tar -czvf "ThebCC-BCC-Mining-Time-Travel-Widget-Linux-Ubuntu.tar.gz" "ThebCC-BCC-Mining-Time-Travel-Widget"
-      - name: Build bitconnectLocal Wire-Stream Console (Ubuntu/Linux)
+
+      - name: Build Linux/Ubuntu executable
         working-directory: ThebCC.info - bitconnectLocal Wire-Stream Console
         run: |
           python -m py_compile chain_reader.py widget_app.py
-          pyinstaller --noconfirm --clean --onefile --windowed --name "ThebCC-bitconnectLocal-Wire-Stream-Console" --add-data "bX.png:." --add-data "bitconnectSplash.gif:." --add-data "BCC.png:." --add-data "BCCX.png:." --add-data "BCX1.png:." --add-data "bitconnectPlanet.webp:." --add-data "BC1.png:." --add-data "BC2.png:." widget_app.py
-          cd dist && tar -czvf "ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz" "ThebCC-bitconnectLocal-Wire-Stream-Console"
+          pyinstaller --noconfirm --clean --onefile --windowed \
+            --name "ThebCC-bitconnectLocal-Wire-Stream-Console" \
+            --add-data "bX.png:." \
+            --add-data "bitconnectSplash.gif:." \
+            --add-data "BCC.png:." \
+            --add-data "BCCX.png:." \
+            --add-data "BCX1.png:." \
+            --add-data "bitconnectPlanet.webp:." \
+            --add-data "BC1.png:." \
+            --add-data "BC2.png:." \
+            widget_app.py
+          tar -czvf "dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz" -C dist "ThebCC-bitconnectLocal-Wire-Stream-Console"
+
       - uses: actions/upload-artifact@v4
         with:
           name: ubuntu-binaries
-          path: |
-            ThebCC.info - BCC Mining Telemetry Widget/dist/ThebCC-BCC-Mining-Telemetry-Widget-Linux-Ubuntu.tar.gz
-            ThebCC.info - BCC Mining Time-Travel Widget/dist/ThebCC-BCC-Mining-Time-Travel-Widget-Linux-Ubuntu.tar.gz
-            ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz
+          path: ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz
 
   publish-release:
-    needs: [build-windows, build-macos, build-ubuntu]
+    needs: [build-windows, build-ubuntu]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -132,6 +101,7 @@ jobs:
         with:
           path: release-artifacts
           merge-multiple: true
+
       - name: Generate SHA-256 checksums
         run: |
           cd release-artifacts
@@ -143,8 +113,7 @@ jobs:
           else
             echo "No release archives found; skipping SHA256SUMS.txt"
           fi
-      - name: List files to publish
-        run: ls -la release-artifacts
+
       - name: Attach release archives and checksums to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
