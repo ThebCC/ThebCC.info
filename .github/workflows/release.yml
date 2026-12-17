@@ -1,4 +1,4 @@
-name: Build & Release bitconnectLocal Wire-Stream Console
+name: Build & Release BCC bitconnectCoin Timechain Native Block-Explorer
 
 on:
   push:
@@ -28,30 +28,27 @@ jobs:
           pip install --no-binary=pyinstaller pyinstaller
 
       - name: Build single-file Windows executable and icon
-        working-directory: ThebCC.info - bitconnectLocal Wire-Stream Console
+        working-directory: ThebCC.info - BCC bitconnectCoin Timechain Native Block-Explorer
         shell: pwsh
         run: |
-          python -m py_compile chain_reader.py widget_app.py
-          python -c "from PIL import Image; Image.open('bX.png').save('thebcc.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          python -m py_compile chain_reader.py widget_app.py bcc_timechain_cli.py
+          python -c "from PIL import Image; Image.open('BCC.png').save('thebcc.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
           pyinstaller --noconfirm --clean --onefile --windowed `
-            --name "ThebCC-bitconnectLocal-Wire-Stream-Console" `
+            --name "ThebCC-BCC-Timechain-Native-Block-Explorer" `
             --icon "thebcc.ico" `
             --add-data "thebcc.ico;." `
-            --add-data "bX.png;." `
-            --add-data "bitconnectSplash.gif;." `
             --add-data "BCC.png;." `
-            --add-data "BCCX.png;." `
-            --add-data "BCX1.png;." `
-            --add-data "bitconnectPlanet.webp;." `
             --add-data "BC1.png;." `
             --add-data "BC2.png;." `
+            --add-data "bitconnectPlanet.webp;." `
+            --add-data "bitconnectSplash.gif;." `
             widget_app.py
-          Compress-Archive -Path "dist\ThebCC-bitconnectLocal-Wire-Stream-Console.exe" -DestinationPath "dist\ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip" -Force
+          Compress-Archive -Path "dist\ThebCC-BCC-Timechain-Native-Block-Explorer.exe" -DestinationPath "dist\ThebCC-BCC-Timechain-Native-Block-Explorer-Windows.zip" -Force
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-binaries
-          path: ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Windows.zip
+          path: ThebCC.info - BCC bitconnectCoin Timechain Native Block-Explorer/dist/ThebCC-BCC-Timechain-Native-Block-Explorer-Windows.zip
 
   build-macos:
     runs-on: macos-latest
@@ -68,29 +65,26 @@ jobs:
           pip3 install pillow pyinstaller
 
       - name: Build macOS application bundle and zip archive
-        working-directory: ThebCC.info - bitconnectLocal Wire-Stream Console
+        working-directory: ThebCC.info - BCC bitconnectCoin Timechain Native Block-Explorer
         run: |
-          python3 -m py_compile chain_reader.py widget_app.py
-          python3 -c "from PIL import Image; Image.open('bX.png').save('thebcc.icns', format='ICNS')"
+          python3 -m py_compile chain_reader.py widget_app.py bcc_timechain_cli.py
+          python3 -c "from PIL import Image; Image.open('BCC.png').save('thebcc.icns', format='ICNS')"
           pyinstaller --noconfirm --clean --onefile --windowed \
-            --name "ThebCC-bitconnectLocal-Wire-Stream-Console" \
+            --name "ThebCC-BCC-Timechain-Native-Block-Explorer" \
             --icon "thebcc.icns" \
             --add-data "thebcc.icns:." \
-            --add-data "bX.png:." \
-            --add-data "bitconnectSplash.gif:." \
             --add-data "BCC.png:." \
-            --add-data "BCCX.png:." \
-            --add-data "BCX1.png:." \
-            --add-data "bitconnectPlanet.webp:." \
             --add-data "BC1.png:." \
             --add-data "BC2.png:." \
+            --add-data "bitconnectPlanet.webp:." \
+            --add-data "bitconnectSplash.gif:." \
             widget_app.py
-          cd dist && zip -r "ThebCC-bitconnectLocal-Wire-Stream-Console-macOS.zip" "ThebCC-bitconnectLocal-Wire-Stream-Console.app"
+          cd dist && zip -r "ThebCC-BCC-Timechain-Native-Block-Explorer-macOS.zip" "ThebCC-BCC-Timechain-Native-Block-Explorer.app"
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos-binaries
-          path: ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-macOS.zip
+          path: ThebCC.info - BCC bitconnectCoin Timechain Native Block-Explorer/dist/ThebCC-BCC-Timechain-Native-Block-Explorer-macOS.zip
 
   build-ubuntu:
     runs-on: ubuntu-latest
@@ -109,26 +103,23 @@ jobs:
           pip install pillow pyinstaller
 
       - name: Build Linux/Ubuntu executable
-        working-directory: ThebCC.info - bitconnectLocal Wire-Stream Console
+        working-directory: ThebCC.info - BCC bitconnectCoin Timechain Native Block-Explorer
         run: |
-          python -m py_compile chain_reader.py widget_app.py
+          python -m py_compile chain_reader.py widget_app.py bcc_timechain_cli.py
           pyinstaller --noconfirm --clean --onefile --windowed \
-            --name "ThebCC-bitconnectLocal-Wire-Stream-Console" \
-            --add-data "bX.png:." \
-            --add-data "bitconnectSplash.gif:." \
+            --name "ThebCC-BCC-Timechain-Native-Block-Explorer" \
             --add-data "BCC.png:." \
-            --add-data "BCCX.png:." \
-            --add-data "BCX1.png:." \
-            --add-data "bitconnectPlanet.webp:." \
             --add-data "BC1.png:." \
             --add-data "BC2.png:." \
+            --add-data "bitconnectPlanet.webp:." \
+            --add-data "bitconnectSplash.gif:." \
             widget_app.py
-          tar -czvf "dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz" -C dist "ThebCC-bitconnectLocal-Wire-Stream-Console"
+          tar -czvf "dist/ThebCC-BCC-Timechain-Native-Block-Explorer-Linux-Ubuntu.tar.gz" -C dist "ThebCC-BCC-Timechain-Native-Block-Explorer"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ubuntu-binaries
-          path: ThebCC.info - bitconnectLocal Wire-Stream Console/dist/ThebCC-bitconnectLocal-Wire-Stream-Console-Linux-Ubuntu.tar.gz
+          path: ThebCC.info - BCC bitconnectCoin Timechain Native Block-Explorer/dist/ThebCC-BCC-Timechain-Native-Block-Explorer-Linux-Ubuntu.tar.gz
 
   publish-release:
     needs: [build-windows, build-macos, build-ubuntu]
